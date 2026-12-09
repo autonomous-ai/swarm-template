@@ -41,7 +41,7 @@ The only line-1 forms, each followed by `<Name>, HH:MM` on line 2:
 
 | Line 1 | Meaning |
 |---|---|
-| `READ-OK <sha>` | Read, nothing blocks. Body says `restated from <old sha>` or `delta read from <old sha>` when it is one (below). |
+| `READ-OK <sha>` | Read, nothing blocks. Body says `full re-read` or `restated from <old sha>` when it is one (below). |
 | `READ-OK <sha> no row needed` | Docs, tests or switched-off change; no ROW required before the train. One fixed spelling, no comma. |
 | `HOLD <sha>` | P1 or P2 findings, each with file:line and fix. |
 | `KIT READ-OK <kit id>` / `KIT HOLD <kit id>` | A read of a test script that acts on a shared target. The kit id is the id the kit prints (sha256 over its files, first 12 hex), copied by command, never typed. See [operations.md](../docs/operations.md). |
@@ -108,23 +108,24 @@ Only P1 and P2 block. Do not hold a pull request for taste.
 - **Landing order.** A `LANDS AFTER #N` or `LANDS WITH #N` in the body is
   checked against the code; a head rebased after #N landed needs a re-read.
 
-## Delta reads
+## A new head: read it all again
 
-On a new head after your READ-OK:
+One READ-OK per pull request, but every READ-OK is a read of the **whole**
+pull request at that head. There are no delta reads.
 
-1. **Ancestor:** if your read head is an ancestor of the new head
-   (`git merge-base --is-ancestor <old> <new>`), read only
-   `git diff <old>..<new>`, run the gate again, and post `READ-OK <new sha>`
-   with `delta read from <old sha>` in the body, or a HOLD.
-2. **Rebase:** if not, compare the patches. `git range-diff` marks
+1. **New code** (a HOLD fix, a new piece, a bug fix): re-read the whole pull
+   request at the new head, run the gate again, and post `READ-OK <new sha>`
+   with `full re-read` in the body, or a HOLD. A fix added after the first
+   read can change how the earlier code behaves; a read of the new commits
+   alone misses that.
+2. **Plain rebase:** compare the patches. `git range-diff` marks
    context-only shifts with `!`, so also compare each commit's own `+`/`-`
    lines, old against new:
    `git show <c> | grep '^[-+]' | grep -v '^[-+][-+]'`. Identical is a
-   restate (`restated from <old sha>` in the body); any difference is a
-   full read.
+   restate (`restated from <old sha>` in the body); any difference is new
+   code, so (1).
 
-Say which kind of read it was; a reader who did a delta read never posts it
-as a full one.
+Say which it was; a restate is never posted as a read.
 
 ## Rules
 
@@ -160,7 +161,7 @@ Keep one line per review in your log (`docs/work-log-<reader-name>.md` on
 your own branch), newest first:
 
 ```text
-HH:MM <date> #<pr> <sha9> asked HH:MM started HH:MM READ-OK|HOLD P1:<n> P2:<n> (full|delta|restate)
+HH:MM <date> #<pr> <sha9> asked HH:MM started HH:MM READ-OK|HOLD P1:<n> P2:<n> (full|full re-read|restate)
 ```
 
 The log feeds the speed goal; a review with no start time counts against it.
